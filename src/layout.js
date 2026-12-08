@@ -3,6 +3,8 @@
 // Layout itself is CSS multi-column (styles.css .viz): cards fill both columns top to bottom, no holes.
 
 const KEY = 'wb.ui.layout';
+// Drag handles: a card's header, and the header of each constraint tile (people grab « Poche métaux précieux »).
+const HANDLES = '.card-head, .constraint-head';
 
 /**
  * Pure (tested): saved order (ids that still exist); a card not in the saved list (added to the page since) goes right
@@ -44,7 +46,7 @@ export function initLayout(box, { storage = globalThis.localStorage, resetButton
   let dragged = null;
   box.addEventListener('pointerdown', (e) => {
     const card = e.target.closest('.viz > .card');
-    const fromHead = e.target.closest('.card-head') && !e.target.closest('button, a, input, select, label, summary, canvas');
+    const fromHead = e.target.closest(HANDLES) && !e.target.closest('button, a, input, select, label, summary, canvas');
     if (card && fromHead) card.draggable = true;
   });
   box.addEventListener('dragstart', (e) => {

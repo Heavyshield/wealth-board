@@ -19,22 +19,16 @@ const STATE = {
 
 export function renderReview(el, items, { onSelect } = {}) {
   const counts = [3, 2, 1].map((s) => items.filter((i) => i.severity === s).length);
-  const LIMIT = 8;
   el.innerHTML = `
     <header class="card-head"><div><h2>À revoir</h2>
       <p class="sub-title">${items.length ? `${counts[0]} critique(s) · ${counts[1]} à surveiller · ${counts[2]} info — triés par gravité puis montant en jeu` : 'Rien à signaler.'}</p></div></header>
-    ${items.length ? `<ol class="review-list">${items.map((i, n) => `
-      <li class="sev-${SEVERITY[i.severity].cls}"${n >= LIMIT ? ' data-extra hidden' : ''}>
+    ${items.length ? `<div class="review-scroll" tabindex="0" aria-label="Liste à revoir (défilante)"><ol class="review-list">${items.map((i) => `
+      <li class="sev-${SEVERITY[i.severity].cls}">
         <span class="sev" title="${SEVERITY[i.severity].label}"><span aria-hidden="true">${SEVERITY[i.severity].icon}</span><span class="sr-only">${SEVERITY[i.severity].label}</span></span>
         <button type="button" class="linklike" data-target="${esc(i.target)}">${esc(i.title)}</button>
         <span class="kind">${esc(i.kind)}</span>
         <span class="detail">${esc(i.detail)}</span>
-      </li>`).join('')}</ol>
-      ${items.length > LIMIT ? `<button type="button" data-more>Afficher les ${items.length - LIMIT} autres</button>` : ''}` : ''}`;
-  el.querySelector('[data-more]')?.addEventListener('click', (e) => {
-    el.querySelectorAll('[data-extra]').forEach((li) => { li.hidden = false; });
-    e.target.remove();
-  });
+      </li>`).join('')}</ol></div>` : ''}`;
   el.querySelectorAll('[data-target]').forEach((b) => b.addEventListener('click', () => onSelect?.(b.dataset.target)));
 }
 
