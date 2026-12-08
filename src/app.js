@@ -230,7 +230,7 @@ async function refreshExitQuotes() {
   const settings = prices.loadSettings();
   app.exits = exits.loadCache();
   const env = app.files.config.discipline?.envelope ?? 'pea';
-  const symbols = [...new Set(exits.deriveExits(app.files.portfolio, { envelope: env }).filter((e) => e.closed && e.symbol).map((e) => e.symbol))];
+  const symbols = [...new Set(exits.deriveExits(app.files.portfolio, { envelope: env }).filter((e) => !e.held && e.symbol).map((e) => e.symbol))];
   const missing = symbols.filter((s) => !app.exits?.quotes?.[s]);
   if (!settings.yahoo_proxy_url || !symbols.length || (!exits.isStale(app.exits) && !missing.length)) { renderExitCard(); return; }
   try {

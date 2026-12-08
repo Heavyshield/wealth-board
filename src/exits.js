@@ -26,13 +26,16 @@ export function deriveExits(portfolio, { envelope = null } = {}) {
   const removedLine = (t) => log.find((c) => c.target === t.target && c.date === t.date && c.field === 'holding' && c.new === 'suppression')?.old;
   return deriveTrades(portfolio, { envelope }).filter((t) => t.side === 'sell').map((t) => {
     const gone = removedLine(t);
-    const h = gone && typeof gone === 'object' ? gone : byId.get(t.target) ?? {};
+    // Line data: the removed line at a full exit, else today's line, else (earlier partial sale of a line sold
+    // out since) the line kept whole in its later removal entry.
+    const later = log.find((c) => c.target === t.target && c.field === 'holding' && c.new === 'suppression' && c.old && typeof c.old === 'object')?.old;
+    const h = (gone && typeof gone === 'object' ? gone : byId.get(t.target) ?? later) ?? {};
     const costChange = log.find((c) => c.target === t.target && c.field === 'unit_cost' && c.date >= t.date && typeof c.old === 'number');
     return {
-      date: t.date, target: t.target, name: t.name, envelope: t.envelope, qty: t.qty, price: t.price,
+      date: t.date, target: t.target, name: h.name ?? t.name, envelope: t.envelope, qty: t.qty, price: t.price,
       price_as_of: gone ? gone.last_price?.as_of ?? null : t.date,
       unit_cost: costChange ? costChange.old : typeof h.unit_cost === 'number' ? h.unit_cost : null,
-      currency: h.currency ?? null, symbol: h.symbols?.yahoo_proxy ?? h.ticker ?? null, closed: Boolean(gone),
+      currency: h.currency ?? null, symbol: h.symbols?.yahoo_proxy ?? h.ticker ?? null, closed: Boolean(gone), held: byId.has(t.target),
     };
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -52,7 +55,8 @@ export function reviewExits(exits, nowPrice, base) {
   });
   const inBase = rows.filter((r) => r.currency === base);
   const sum = (k) => inBase.reduce((s, r) => s + (r[k] ?? 0), 0);
-  return { rows, realized: sum('realized'), kept: sum('kept'), other_ccy: rows.length - inBase.length };
+  const other = rows.filter((r) => r.currency !== base && (r.realized !== null || r.kept !== null)).length;
+  return { rows, realized: sum('realized'), kept: sum('kept'), other_ccy: other };
 }
 
 export function loadCache(storage = globalThis.localStorage) {
@@ -61,7 +65,7 @@ export function loadCache(storage = globalThis.localStorage) {
 export function saveCache(c, storage = globalThis.localStorage) { storage.setItem(CACHE_KEY, JSON.stringify(c)); }
 export const isStale = (c, now = new Date()) => !c?.fetched_at || now - new Date(c.fetched_at) > TTL_MS;
 
-/** Current prices of closed lines through the proxy, 20 symbols per call. Returns { quotes: {sym: Price}, errors }. */
+/** Current prices of lines no longer held through the proxy, 20 symbols per call. Returns { quotes: {sym: Price}, errors }. */
 export async function fetchExitQuotes(symbols, ctx) {
   const quotes = {}, errors = {};
   for (let i = 0; i < symbols.length; i += yahooProxy.batch) {
@@ -76,7 +80,7 @@ export function renderExits(el, portfolio, rows, config, { cache, onSelect } = {
   const base = config.base_currency;
   const live = new Map(rows.map((r) => [r.id, r.price]));
   const nowPrice = (e) => {
-    if (!e.closed) { const p = live.get(e.target); return p && p.currency === e.currency ? p.value : null; }
+    if (e.held) { const p = live.get(e.target); return p && p.currency === e.currency ? p.value : null; }
     const q = cache?.quotes?.[e.symbol];
     return q && q.currency === e.currency ? q.value : null;
   };

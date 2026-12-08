@@ -14,6 +14,8 @@ export async function exitsTests({ test, assert, eq }) {
       // later buy moves the cost price 169 -> 175 (must not change the earlier sale)
       { ...imp('2026-12-05T10:00:00Z', 3), target: 'pea-alpha', field: 'quantity', old: 56, new: 70, price: 200 },
       { ...imp('2026-12-05T10:00:00Z', 3), target: 'pea-alpha', field: 'unit_cost', old: 169, new: 175 },
+      // earlier partial sale of GONE (before the price was recorded): named and costed from its later removal
+      { ...imp('2026-12-03T10:00:00Z', 6), target: 'pea-gone', field: 'quantity', old: 14, new: 10 },
       // full exit: line absent from the export, price = last known (05/12)
       { ...imp('2026-12-06T10:00:00Z', 4), target: 'pea-gone', field: 'holding', new: 'suppression', price: 12,
         old: { id: 'pea-gone', name: 'GONE', envelope: 'pea', quantity: 10, unit_cost: 15, currency: 'EUR', ticker: 'GONE.PA', last_price: { value: 12, as_of: '2026-12-05T08:00:00Z' } } },
@@ -26,22 +28,24 @@ export async function exitsTests({ test, assert, eq }) {
 
   await test('Ventes : partielles et soldées, PRU à la date de la vente, plus récentes d’abord', () => {
     const x = deriveExits(portfolio, { envelope: 'pea' });
-    eq(x.map((e) => e.name).join(), 'US,GONE,ALPHA', 'ventes seulement (achats et suppression manuelle exclus)');
+    eq(x.map((e) => e.name).join(), 'US,GONE,GONE,ALPHA', 'ventes seulement (achats et suppression manuelle exclus)');
     const a = x.find((e) => e.target === 'pea-alpha');
     eq(a.unit_cost, 169, 'PRU avant le renforcement suivant'); eq(a.qty, 24, 'quantité vendue'); eq(a.closed, false, 'partielle');
-    const g = x.find((e) => e.target === 'pea-gone');
+    const g = x.find((e) => e.target === 'pea-gone' && e.closed);
+    const g0 = x.find((e) => e.target === 'pea-gone' && !e.closed);
+    assert(g0.name === 'GONE' && g0.currency === 'EUR' && g0.unit_cost === 15 && g0.held === false, 'vente partielle d’une ligne soldée depuis : nom, devise, PRU retrouvés');
     eq(g.closed, true, 'soldée'); eq(g.price_as_of, '2026-12-05T08:00:00Z', 'date du dernier cours connu'); eq(g.symbol, 'GONE.PA', 'ticker gardé');
   });
 
   await test('Ventes : réalisé et « si vous aviez gardé » (contrôle à la main)', () => {
     const now = { 'pea-alpha': 190, 'pea-gone': 9 };
     const r = reviewExits(deriveExits(portfolio, { envelope: 'pea' }), (e) => now[e.target] ?? null, 'EUR');
-    const a = r.rows.find((e) => e.target === 'pea-alpha'), g = r.rows.find((e) => e.target === 'pea-gone');
+    const a = r.rows.find((e) => e.target === 'pea-alpha'), g = r.rows.find((e) => e.target === 'pea-gone' && e.closed);
     eq(a.realized, 456, '24 x (188 - 169)'); assert(Math.abs(a.realized_pct - (188 / 169 - 1)) < 1e-12, 'réalisé en %');
     eq(a.kept, 48, 'gardé : 24 x (190 - 188)');
     eq(g.realized, -30, '10 x (12 - 15)'); eq(g.kept, -30, 'gardé : 10 x (9 - 12)');
     assert(Math.abs(g.since_pct - (9 / 12 - 1)) < 1e-12, 'depuis la vente en %');
-    eq(r.realized, 426, 'total réalisé en EUR'); eq(r.kept, 18, 'total si gardé'); eq(r.other_ccy, 1, 'vente en USD non additionnée');
+    eq(r.realized, 426, 'total réalisé en EUR'); eq(r.kept, 18, 'total si gardé'); eq(r.other_ccy, 1, 'vente en USD non additionnée (une vente sans prix n’est pas comptée)');
     eq(r.rows.find((e) => e.target === 'pea-us').kept, null, 'cours actuel inconnu = n/d');
   });
 }

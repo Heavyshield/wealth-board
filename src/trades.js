@@ -19,8 +19,11 @@ export function deriveTrades(portfolio, { envelope = null } = {}) {
   const byId = new Map(portfolio.holdings.map((h) => [h.id, h]));
   const log = portfolio.changelog ?? [];
   const isImport = (c) => c.file !== 'config' && typeof c.note === 'string' && c.note.startsWith('import ');
-  const envOf = (c) => byId.get(c.target)?.envelope ?? (c.old && typeof c.old === 'object' ? c.old.envelope : undefined);
-  const nameOf = (c) => byId.get(c.target)?.name ?? (c.old && typeof c.old === 'object' ? c.old.name : c.target);
+  // A line sold out since: its data lives whole in its removal entry.
+  const removed = new Map(log.filter((c) => c.field === 'holding' && c.new === 'suppression' && c.old && typeof c.old === 'object').map((c) => [c.target, c.old]));
+  const lineOf = (c) => byId.get(c.target) ?? (c.old && typeof c.old === 'object' ? c.old : removed.get(c.target));
+  const envOf = (c) => lineOf(c)?.envelope;
+  const nameOf = (c) => lineOf(c)?.name ?? c.target;
   // Quantity of a line when it was added = "old" of its first later quantity change, else today's quantity.
   const firstQty = (target, after) => {
     const next = log.find((c) => c.target === target && c.field === 'quantity' && c.date >= after);
