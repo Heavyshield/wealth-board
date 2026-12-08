@@ -212,7 +212,8 @@ export function removeSampleData(portfolio, sample, author = 'user', now = new D
 /**
  * Merge a pasted fragment into the files. Fragment = { holdings?: [...], envelopes?: [...], asset_classes?: [...],
  *   rules?: [config.rules.items], constraints?: [config.constraints] (replaced whole, by id), remove?: [holding ids],
- *   stale_after_hours?: { quote?, spot?, fx? } (price freshness thresholds, merged key by key) }
+ *   stale_after_hours?: { quote?, spot?, fx? } (price freshness thresholds, merged key by key),
+ *   benchmark?: { symbol, label?, envelope, start, start_price, invested } (replaced whole) }
  * (or a bare array of holdings). Items are matched by `id`: new ones are added, existing ones updated field by
  * field. Every change is logged (author). Returns { files: NEW {portfolio, config, history}, added, updated, unchanged, problems }.
  * Lines must carry `as_of` (date the amount is known); missing -> problem, line skipped.
@@ -238,6 +239,14 @@ export function mergeFragment(files, fragment, author = 'user', now = new Date()
       log('config', 'discipline', 'discipline', config.discipline ?? null, frag.discipline);
       config.discipline = frag.discipline;
       (config.discipline === undefined ? out.added : out.updated).push('discipline');
+      configChanged = true;
+    }
+  }
+  if (frag.benchmark && typeof frag.benchmark === 'object') {
+    if (JSON.stringify(config.benchmark ?? null) !== JSON.stringify(frag.benchmark)) {
+      log('config', 'benchmark', 'benchmark', config.benchmark ?? null, frag.benchmark);
+      (config.benchmark === undefined ? out.added : out.updated).push('benchmark');
+      config.benchmark = frag.benchmark;
       configChanged = true;
     }
   }

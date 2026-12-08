@@ -224,6 +224,7 @@ table.mini { width: 100%; border-collapse: collapse; font-size: .88rem; font-var
 .mini .num { text-align: right; white-space: nowrap; }
 .dividends .muted { color: var(--muted); font-size: .82rem; }
 .dividends td { vertical-align: top; }
+.per-rank-card table.mini.benchmark td:first-child { width: auto; color: inherit; }
 .exits td { vertical-align: top; }
 .per-rank-card table.mini.exits td:first-child { width: auto; color: inherit; }
 .exits td.num { white-space: nowrap; }

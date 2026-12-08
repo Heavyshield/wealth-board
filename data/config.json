@@ -244,6 +244,7 @@
       }
     }
   ],
+  "benchmark": { "symbol": "CW8.PA", "label": "MSCI World (CW8)", "envelope": "pea", "start": "2026-10-09", "start_price": 715.8, "invested": 7000 },
   "providers": {
     "fx": [
       "frankfurter",

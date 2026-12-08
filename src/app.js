@@ -13,6 +13,7 @@ import { renderRatioGuide } from './ratio-guide.js';
 import { renderTrades } from './trades.js';
 import * as divs from './dividends.js';
 import * as exits from './exits.js';
+import * as bench from './benchmark.js';
 import { initLayout } from './layout.js';
 import * as prices from './prices.js';
 import { initImport } from './import-ui.js';
@@ -28,7 +29,7 @@ const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const app = { files: null, source: null, schemas: null, table: null, rows: null, grouping: localStorage.getItem('wb.ui.grouping') || 'envelope',
-  live: { fx: {}, spot: {}, quotes: {} }, div: { cache: null, busy: false, error: null }, exits: null, report: null, refreshed_at: null, refreshing: false, merged: null };
+  live: { fx: {}, spot: {}, quotes: {} }, div: { cache: null, busy: false, error: null }, exits: null, bench: null, report: null, refreshed_at: null, refreshing: false, merged: null };
 
 function toast(message, kind = 'info') {
   const el = document.createElement('div');
@@ -103,6 +104,7 @@ function render() {
   renderTrades($('#trades'), portfolio, config, { onSelect: focusTarget });
   renderDividendCard();
   renderExitCard();
+  renderBenchCard();
   $('#sample-banner').hidden = !portfolio.sample_data;
   $('#rev').textContent = `rév. ${portfolio.revision}`;
   app.dataUI?.updateBadge();
@@ -239,6 +241,24 @@ async function refreshExitQuotes() {
     exits.saveCache(app.exits);
   } catch (e) { console.warn('Ventes : cours actuels indisponibles', e); }
   renderExitCard();
+}
+
+// ---------------------------------------------------------------- envelope vs index (proxy /quotes, cache 6 h)
+function renderBenchCard() {
+  if (!app.rows) return;
+  bench.renderBenchmark($('#benchmark'), app.rows, app.files.config, { cache: app.bench });
+}
+
+async function refreshBenchmark() {
+  const bm = app.files.config.benchmark;
+  const settings = prices.loadSettings();
+  app.bench = bench.loadCache();
+  if (!bm || !settings.yahoo_proxy_url || !bench.isStale(app.bench, bm.symbol)) { renderBenchCard(); return; }
+  try {
+    app.bench = { symbol: bm.symbol, fetched_at: new Date().toISOString(), price: await bench.fetchIndexPrice(bm.symbol, { settings }) };
+    bench.saveCache(app.bench);
+  } catch (e) { console.warn('Indice : cours indisponible', e); }
+  renderBenchCard();
 }
 
 // ---------------------------------------------------------------- ratios from Yahoo (proxy /metrics)
@@ -431,6 +451,7 @@ async function main() {
     app.div.cache = divs.loadCache();
     refreshDividends(false);
     refreshExitQuotes();
+    refreshBenchmark();
   } catch (e) {
     showErrors({ chargement: [{ path: 'data', message: e.message }] });
     console.error(e);
