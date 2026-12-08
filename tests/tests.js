@@ -16,6 +16,7 @@ import { tradesTests } from './trades.test.js';
 import { modelTests } from './model.test.js';
 import { metricsTests } from './metrics.test.js';
 import { dividendsTests } from './dividends.test.js';
+import { layoutTests } from './layout.test.js';
 import { evaluateRules, evaluateHolding, evaluateConstraints, reviewItems } from '../src/rules.js';
 
 const results = [];
@@ -259,6 +260,7 @@ await modelTests({ test, assert, eq, files, schemas, validate, NOW });
 // ---------------------------------------------------------------- ratios from Yahoo
 await metricsTests({ test, assert, eq, files, schemas, validate, NOW });
 await dividendsTests({ test, assert, eq });
+await layoutTests({ test, eq });
 
 const failed = results.filter((r) => !r.ok);
 window.testResults = { pass: results.length - failed.length, fail: failed.length, results };

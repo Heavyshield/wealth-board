@@ -12,6 +12,7 @@ import { renderTopMoves } from './top-moves.js';
 import { renderRatioGuide } from './ratio-guide.js';
 import { renderTrades } from './trades.js';
 import * as divs from './dividends.js';
+import { initLayout } from './layout.js';
 import * as prices from './prices.js';
 import { initImport } from './import-ui.js';
 import { createEditors } from './editors.js';
@@ -401,6 +402,7 @@ async function main() {
       },
     });
     $('#refresh').addEventListener('click', () => refreshPrices(true));
+    initLayout($('.viz'), { resetButton: $('#layout-reset') });
     render();
     if (app.files.config.providers?.auto_refresh) refreshPrices(false);
     app.div.cache = divs.loadCache();

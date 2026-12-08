@@ -196,7 +196,12 @@ tr.by-claude td { background: color-mix(in srgb, var(--manual) 10%, transparent)
 .je-summary { margin: 8px 0; padding-left: 18px; }
 
 /* Chart cards */
-.viz { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.viz { columns: 2 480px; column-gap: 12px; margin-top: 12px; }
+.viz > .card { break-inside: avoid; display: block; margin: 0 0 12px; }
+.viz > .card .card-head { cursor: grab; }
+.viz > .card .card-head :is(button, a, input, select, label, summary) { cursor: pointer; }
+.viz > .card.dragging { opacity: .45; outline: 2px dashed var(--accent); }
+.layout-hint { margin: 0 0 12px; color: var(--muted); font-size: .82rem; }
 .card h2 { margin: 0; font-size: 1rem; }
 .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
 .sub-title { margin: 2px 0 0; color: var(--muted); font-size: .85rem; }
@@ -264,7 +269,7 @@ table.holdings { width: 100%; border-collapse: collapse; font-variant-numeric: t
 
 @media (max-width: 1100px) {
   .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .viz { grid-template-columns: minmax(0, 1fr); }
+  .viz { columns: 1; }
   .decide { grid-template-columns: minmax(0, 1fr); }
 }
 

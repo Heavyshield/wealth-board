@@ -33,6 +33,8 @@ src/trades.js       "Ordres par mois" card: orders derived from import journal e
 src/ratio-guide.js  "Mes ratios" card: thresholds per ratio from config.rules + plain-language tooltip (RATIO_HELP)
 src/dividends.js    "Dividendes à venir" card: proxy /dividends (Yahoo chart events=div, 2 y) -> each ex-date of the last
                     12 months repeated one year later x current quantity (3+/yr = latest amount); cache wb.cache.dividends 24 h
+src/layout.js       movable cards in .viz (CSS columns, no holes): drag by the header or Alt+Up/Down; order in
+                    localStorage wb.ui.layout (UI pref, never in data files); « Réinitialiser l’agencement »
 src/per-rank.js     "Actions par PER" card: equity lines only, PER ascending, negative then n/d last (rankByPer pure)
 src/prices.js       orchestration: needs, localStorage cache + TTL, fallback chains, batching, mergeLive, persistPrices
 src/providers/*.js  one adapter per source (common.js = interface + helpers); pure parse() tested on real fixtures
