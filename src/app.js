@@ -2,7 +2,7 @@
 
 import * as data from './data.js';
 import * as fmt from './format.js';
-import { valueHoldings } from './valuation.js';
+import { valueHoldings, totals } from './valuation.js';
 import { HoldingsTable } from './table.js';
 import * as viz from './charts.js';
 import { evaluateRules, evaluateConstraints, reviewItems } from './rules.js';
@@ -246,7 +246,7 @@ async function refreshExitQuotes() {
 // ---------------------------------------------------------------- envelope vs index (proxy /quotes, cache 6 h)
 function renderBenchCard() {
   if (!app.rows) return;
-  bench.renderBenchmark($('#benchmark'), app.rows, app.files.config, { cache: app.bench });
+  bench.renderBenchmark($('#benchmark'), app.rows, app.files.config, { cache: app.bench, history: app.files.history, total: totals(app.rows).value });
 }
 
 async function refreshBenchmark() {

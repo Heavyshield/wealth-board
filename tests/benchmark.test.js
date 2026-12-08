@@ -1,6 +1,6 @@
 // Envelope vs index (src/benchmark.js): one start date, one amount. FAKE amounts, real CW8 close of 09/10/2026 (715.80).
 
-import { compareBenchmark } from '../src/benchmark.js';
+import { compareBenchmark, startAmount } from '../src/benchmark.js';
 import { mergeFragment } from '../src/data.js';
 
 export async function benchmarkTests({ test, assert, eq, files, schemas, validate, NOW }) {
@@ -17,6 +17,17 @@ export async function benchmarkTests({ test, assert, eq, files, schemas, validat
     eq(compareBenchmark(bm, 103500, null).gap, null, 'cours inconnu = pas d’écart');
     const y = compareBenchmark(bm, 110000, 715.8, new Date('2028-10-08T00:00:00Z'));
     assert(Math.abs(y.ret_ann - (1.1 ** (365 / y.days) - 1)) < 1e-12 && y.index_ann === 0, 'annualisé après un an');
+  });
+
+  await test('Indice : patrimoine entier, départ = relevé du jour de départ (ou le plus proche avant)', () => {
+    const history = { snapshots: [{ date: '2026-11-25', total: 250000 }, { date: '2026-11-28', total: 260000 }, { date: '2026-12-02', total: 265000 }] };
+    const whole = { symbol: 'CW8.PA', start: '2026-11-30', start_price: 699.26 };
+    eq(JSON.stringify(startAmount(whole, history)), '{"amount":260000,"date":"2026-11-28"}', 'relevé du 28/11');
+    eq(startAmount({ ...whole, start: '2026-11-20' }, history), null, 'aucun relevé avant');
+    eq(startAmount({ ...whole, invested: 1000 }, history).amount, 1000, 'montant explicite prioritaire');
+    eq(startAmount({ ...whole, envelope: 'pea' }, history), null, 'enveloppe sans montant = pas de départ');
+    const r = mergeFragment(files, { benchmark: whole }, 'user', NOW);
+    assert(validate(schemas.config, r.files.config).length === 0, 'config valide sans enveloppe ni montant');
   });
 
   await test('Éditeur : indice de référence collé, journalisé, config valide', () => {

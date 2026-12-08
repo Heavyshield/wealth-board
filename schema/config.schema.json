@@ -541,15 +541,15 @@
     "benchmark": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Benchmark card: one envelope vs an index fund bought with the same money on the same start date",
-      "required": ["symbol", "envelope", "start", "start_price", "invested"],
+      "description": "Benchmark card: one envelope (or the whole net worth when envelope is absent) vs an index fund bought with the same money on the same start date",
+      "required": ["symbol", "start", "start_price"],
       "properties": {
         "symbol": { "type": "string", "description": "Yahoo symbol of the index fund, e.g. CW8.PA (MSCI World, EUR)" },
         "label": { "type": "string" },
         "envelope": { "type": "string" },
         "start": { "type": "string", "format": "date" },
         "start_price": { "type": "number", "exclusiveMinimum": 0, "description": "Close of the index fund on the start date (its currency = base currency)" },
-        "invested": { "type": "number", "exclusiveMinimum": 0, "description": "Money paid into the envelope (base currency)" }
+        "invested": { "type": "number", "exclusiveMinimum": 0, "description": "Money paid into the envelope (base currency). Absent + no envelope: net worth of the history snapshot on (or before) the start date" }
       }
     },
     "drive": {

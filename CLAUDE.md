@@ -30,8 +30,9 @@ src/rules.js        pure: rule status per line, constraint evaluation, ranked re
 src/review.js       UI: "À revoir" list (click = jump to the line) + constraint meters
 src/trades.js       "Ordres par mois" card: orders derived from import journal entries (first import per envelope =
                     start; quantity change / new / removed line = 1 order; export price on the entry -> amount)
-src/benchmark.js    "<envelope> face à l'indice" card: config.benchmark {symbol, envelope, start, start_price, invested}; envelope
-                    value now vs the same money in the index fund on the start date (one date, one amount, user's choice);
+src/benchmark.js    "face à l'indice" card: config.benchmark {symbol, envelope?, start, start_price, invested?}; envelope (or whole
+                    net worth when no envelope: start = history snapshot on/before start) now vs the same money in the
+                    index fund on the start date (one date, one amount, no cash flows: user's choice);
                     annualized only from 365 days; index price via proxy /quotes, cache wb.cache.benchmark 6 h
 src/exits.js        "Ventes" card: every sale (partial or full exit) from the import journal (deriveTrades sells; a removed line
                     stays whole in the changelog) -> realized P&L (exit price vs cost price at that date) + move since the
