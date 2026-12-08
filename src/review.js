@@ -46,7 +46,7 @@ function meter(ratio, cls, markers = []) {
 export function renderConstraints(el, results) {
   if (!results.length) { el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = results.map((c) => {
+  el.innerHTML = `<header class="card-head"><div><h2>Contraintes</h2></div></header><div class="constraints">${results.map((c) => {
     const s = STATE[c.state];
     const badge = `<span class="state state-${s.cls}"><span aria-hidden="true">${s.icon}</span> ${s.label}</span>`;
     let body = `<p class="kpi-sub">${esc(c.note ?? '')}</p>`;
@@ -80,5 +80,5 @@ export function renderConstraints(el, results) {
         <span class="kpi-sub">${c.value >= c.need ? `Excédent : ${fmt.money(c.value - c.need, c.base, { digits: 0 })}` : `Manque : ${fmt.money(c.need - c.value, c.base, { digits: 0 })}`}</span>`;
     }
     return `<article class="tile constraint" id="constraint-${esc(c.id)}"><div class="constraint-head"><span class="kpi-label">${esc(c.label)}</span>${badge}</div>${body}</article>`;
-  }).join('');
+  }).join('')}</div>`;
 }

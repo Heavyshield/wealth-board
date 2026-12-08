@@ -32,7 +32,8 @@ src/trades.js       "Ordres par mois" card: orders derived from import journal e
                     start; quantity change / new / removed line = 1 order; export price on the entry -> amount)
 src/benchmark.js    "face à l'indice" card: config.benchmark {symbol, envelope?, start, start_price, invested?}; envelope (or whole
                     net worth when no envelope: start = history snapshot on/before start) now vs the same money in the
-                    index fund on the start date (one date, one amount, no cash flows: user's choice);
+                    index fund on the start date (one date, one amount); money added / taken out since = config.benchmark.flows,
+                    entered by hand on the card, removed from the return and added as cash on the index side;
                     annualized only from 365 days; index price via proxy /quotes, cache wb.cache.benchmark 6 h
 src/exits.js        "Ventes" card: every sale (partial or full exit) from the import journal (deriveTrades sells; a removed line
                     stays whole in the changelog) -> realized P&L (exit price vs cost price at that date) + move since the
@@ -40,7 +41,8 @@ src/exits.js        "Ventes" card: every sale (partial or full exit) from the im
 src/ratio-guide.js  "Mes ratios" card: thresholds per ratio from config.rules + plain-language tooltip (RATIO_HELP)
 src/dividends.js    "Dividendes à venir" card: proxy /dividends (Yahoo chart events=div, 2 y) -> each ex-date of the last
                     12 months repeated one year later x current quantity (3+/yr = latest amount); cache wb.cache.dividends 24 h
-src/layout.js       movable cards in .viz (CSS columns, no holes): drag by the header or Alt+Up/Down; order in
+src/layout.js       movable cards in .viz (incl. « À revoir » + « Contraintes », first by default; a card new to the page goes
+                    after its page neighbour in a saved order) (CSS columns, no holes): drag by the header or Alt+Up/Down; order in
                     localStorage wb.ui.layout (UI pref, never in data files); « Réinitialiser l’agencement »
 src/per-rank.js     "Actions par PER" card: equity lines only, PER ascending, negative then n/d last (rankByPer pure)
 src/prices.js       orchestration: needs, localStorage cache + TTL, fallback chains, batching, mergeLive, persistPrices

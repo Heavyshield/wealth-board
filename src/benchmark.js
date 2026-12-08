@@ -13,18 +13,21 @@ const DAY = 86400e3;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /**
- * Pure (tested). bm = config.benchmark, value = envelope value now (base currency), nowPrice = index fund price now.
- * Returns { invested, value, gain, ret, index_value, index_ret, gap (points), gap_amount, days, annualized? }.
+ * Pure (tested). bm = config.benchmark, value = envelope value now (base currency), nowPrice = index fund price now,
+ * added = money put in (+) or taken out (−) since the start (config.benchmark.flows, entered by hand). Added money is
+ * not performance: it is taken out of your return, and the index side gets the same amount as cash (simple: no
+ * index price needed at each flow date).
+ * Returns { invested, added, value, gain, ret, index_value, index_ret, gap (points), gap_amount, days, annualized? }.
  * Annualized figures only from 365 days on (shorter periods would be extrapolated noise).
  */
-export function compareBenchmark(bm, value, nowPrice, now = new Date()) {
+export function compareBenchmark(bm, value, nowPrice, now = new Date(), added = 0) {
   const days = Math.floor((now - new Date(`${bm.start}T00:00:00Z`)) / DAY);
-  const ret = value / bm.invested - 1;
+  const ret = (value - added) / bm.invested - 1;
   const index_ret = typeof nowPrice === 'number' ? nowPrice / bm.start_price - 1 : null;
-  const index_value = index_ret === null ? null : bm.invested * (1 + index_ret);
+  const index_value = index_ret === null ? null : bm.invested * (1 + index_ret) + added;
   const ann = (r) => (days >= 365 && r !== null ? (1 + r) ** (365 / days) - 1 : null);
   return {
-    invested: bm.invested, value, gain: value - bm.invested, ret, index_value, index_ret,
+    invested: bm.invested, added, value, gain: value - added - bm.invested, ret, index_value, index_ret,
     gap: index_ret === null ? null : ret - index_ret, gap_amount: index_value === null ? null : value - index_value,
     days, ret_ann: ann(ret), index_ann: ann(index_ret),
   };
@@ -41,6 +44,11 @@ export function startAmount(bm, history) {
   return snap ? { amount: snap.total, date: snap.date } : null;
 }
 
+/** Pure (tested). Sum of the money added (+) / taken out (−) after the starting point (date strictly after). */
+export function flowsAfter(bm, fromDate) {
+  return (bm.flows ?? []).filter((f) => f.date > fromDate).reduce((s, f) => s + f.amount, 0);
+}
+
 export function loadCache(storage = globalThis.localStorage) {
   try { return JSON.parse(storage.getItem(CACHE_KEY)) ?? null; } catch { return null; }
 }
@@ -53,7 +61,7 @@ export async function fetchIndexPrice(symbol, ctx) {
   return r.results[symbol];
 }
 
-export function renderBenchmark(el, rows, config, { cache, history, total } = {}) {
+export function renderBenchmark(el, rows, config, { cache, history, total, onAddFlow } = {}) {
   const bm = config.benchmark;
   el.hidden = !bm;
   if (!bm) { el.innerHTML = ''; return; }
@@ -69,7 +77,8 @@ export function renderBenchmark(el, rows, config, { cache, history, total } = {}
     el.innerHTML = `<header class="card-head"><div><h2>Face à l’indice</h2><p class="sub-title">Aucun relevé du patrimoine le ${fmt.date(bm.start)} ou avant : choisissez une date de départ où un relevé existe, ou indiquez « invested ».</p></div></header>`;
     return;
   }
-  const c = compareBenchmark({ ...bm, invested: start.amount }, value, price);
+  const c = compareBenchmark({ ...bm, invested: start.amount }, value, price, new Date(), flowsAfter(bm, start.date));
+  const flows = (bm.flows ?? []).filter((f) => f.date > start.date);
   const money = (v) => fmt.money(v, base, { digits: 0 });
   const signed = (v) => `<span class="${v >= 0 ? 'pos' : 'neg'}">${(v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v))}</span>`;
   const pct = (v) => (v === null ? 'n/d' : `<span class="${v >= 0 ? 'pos' : 'neg'}">${fmt.pct(v)}</span>`);
@@ -83,5 +92,23 @@ export function renderBenchmark(el, rows, config, { cache, history, total } = {}
         <tr><td>${label}</td><td class="num">${c.index_value === null ? 'n/d' : money(c.index_value)}</td><td class="num">${pct(c.index_ret)}</td>${c.ret_ann !== null ? `<td class="num">${pct(c.index_ann)}</td>` : ''}</tr>
       </tbody>
       ${c.gap !== null ? `<tfoot><tr><td>Écart</td><td class="num">${signed(c.gap_amount)}</td><td class="num"><span class="${c.gap >= 0 ? 'pos' : 'neg'}">${fmt.signedNumber(c.gap * 100, 1)} pts</span></td>${c.ret_ann !== null ? '<td></td>' : ''}</tr></tfoot>` : ''}</table>
-    <p class="sub-title">${price === null ? `Cours de ${label} pas encore récupéré. ` : ''}${unvalued ? `${unvalued} ligne(s) sans valeur non comptée(s). ` : ''}${bm.envelope ? '' : 'Simple : l’épargne ajoutée et les soldes corrigés depuis comptent comme de la performance. '}${c.days < 365 ? 'Moins d’un an : l’écart reflète surtout la répartition (Europe, métaux…) face à un indice à ~70 % américain, pas encore vos choix.' : ''}</p>`;
+    <p class="sub-title">${price === null ? `Cours de ${label} pas encore récupéré. ` : ''}${unvalued ? `${unvalued} ligne(s) sans valeur non comptée(s). ` : ''}${c.added ? `Argent ajouté depuis (${signed(c.added)}) retiré de votre performance. ` : ''}${c.days < 365 ? 'Moins d’un an : l’écart reflète surtout la répartition (Europe, métaux…) face à un indice à ~70 % américain, pas encore vos choix.' : ''}</p>
+    <details class="bench-flows"><summary>Argent ajouté ou retiré (${flows.length})</summary>
+      <p class="sub">À noter quand vous ajoutez de l’argent neuf (épargne, versement) ou en retirez, ou quand vous corrigez un solde :
+        sinon il compte comme de la performance. Montant négatif = retrait.</p>
+      ${flows.length ? `<ul class="trade-list">${flows.map((f) => `<li>${fmt.date(f.date)} · ${signed(f.amount)}${f.note ? ` · ${esc(f.note)}` : ''}</li>`).join('')}</ul>` : ''}
+      <form class="flow-form">
+        <input type="date" name="date" required value="${new Date().toISOString().slice(0, 10)}" aria-label="Date">
+        <input type="text" name="amount" inputmode="decimal" required placeholder="Montant (€)" aria-label="Montant">
+        <input type="text" name="note" placeholder="Note (facultatif)" aria-label="Note">
+        <button type="submit" class="small">Noter</button>
+      </form></details>`;
+  el.querySelector('.flow-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const amount = fmt.parseNumber(String(f.get('amount')));
+    if (!Number.isFinite(amount) || amount === 0) { e.target.amount.setCustomValidity('Montant non nul attendu'); e.target.amount.reportValidity(); return; }
+    const note = String(f.get('note') ?? '').trim();
+    onAddFlow?.({ date: String(f.get('date')), amount, ...(note ? { note } : {}) });
+  });
 }

@@ -246,7 +246,12 @@ async function refreshExitQuotes() {
 // ---------------------------------------------------------------- envelope vs index (proxy /quotes, cache 6 h)
 function renderBenchCard() {
   if (!app.rows) return;
-  bench.renderBenchmark($('#benchmark'), app.rows, app.files.config, { cache: app.bench, history: app.files.history, total: totals(app.rows).value });
+  bench.renderBenchmark($('#benchmark'), app.rows, app.files.config, { cache: app.bench, history: app.files.history, total: totals(app.rows).value,
+    onAddFlow: (flow) => {
+      const bm = app.files.config.benchmark;
+      const flows = [...(bm.flows ?? []), flow].sort((a, b) => a.date.localeCompare(b.date));
+      commitFiles(data.mergeFragment(app.files, { benchmark: { ...bm, flows } }, 'user').files, `Mouvement noté : ${fmt.signedMoney(flow.amount, app.files.config.base_currency)} le ${fmt.date(flow.date)}`);
+    } });
 }
 
 async function refreshBenchmark() {

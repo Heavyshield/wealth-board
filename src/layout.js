@@ -4,11 +4,18 @@
 
 const KEY = 'wb.ui.layout';
 
-/** Pure (tested): saved order first (ids that still exist), then cards not in the saved list, in page order. */
+/**
+ * Pure (tested): saved order (ids that still exist); a card not in the saved list (added to the page since) goes right
+ * after the card that precedes it on the page, or first when it is first on the page.
+ */
 export function orderIds(saved, current) {
   const known = new Set(current);
-  const head = (Array.isArray(saved) ? saved : []).filter((id, i, a) => known.has(id) && a.indexOf(id) === i);
-  return [...head, ...current.filter((id) => !head.includes(id))];
+  const out = (Array.isArray(saved) ? saved : []).filter((id, i, a) => known.has(id) && a.indexOf(id) === i);
+  current.forEach((id, i) => {
+    if (out.includes(id)) return;
+    out.splice(i === 0 ? 0 : out.indexOf(current[i - 1]) + 1, 0, id);
+  });
+  return out;
 }
 
 /** Pure (tested): move one id up (-1) or down (+1); unchanged at the ends. */

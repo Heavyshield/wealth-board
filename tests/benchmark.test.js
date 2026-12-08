@@ -1,6 +1,6 @@
 // Envelope vs index (src/benchmark.js): one start date, one amount. FAKE amounts, real CW8 close of 09/10/2026 (715.80).
 
-import { compareBenchmark, startAmount } from '../src/benchmark.js';
+import { compareBenchmark, startAmount, flowsAfter } from '../src/benchmark.js';
 import { mergeFragment } from '../src/data.js';
 
 export async function benchmarkTests({ test, assert, eq, files, schemas, validate, NOW }) {
@@ -28,6 +28,16 @@ export async function benchmarkTests({ test, assert, eq, files, schemas, validat
     eq(startAmount({ ...whole, envelope: 'pea' }, history), null, 'enveloppe sans montant = pas de départ');
     const r = mergeFragment(files, { benchmark: whole }, 'user', NOW);
     assert(validate(schemas.config, r.files.config).length === 0, 'config valide sans enveloppe ni montant');
+  });
+
+  await test('Indice : argent ajouté = pas de la performance (contrôle à la main)', () => {
+    const b = { ...bm, invested: 100000, flows: [{ date: '2026-10-09', amount: 999 }, { date: '2026-11-15', amount: 5000, note: 'épargne' }, { date: '2026-12-01', amount: -1000 }] };
+    eq(flowsAfter(b, '2026-10-09'), 4000, 'mouvements après le départ seulement (+5 000 − 1 000)');
+    const c = compareBenchmark(b, 107500, 715.8, new Date('2026-12-08T12:00:00Z'), 4000);
+    eq(c.gain, 3500, 'gain hors argent ajouté'); assert(Math.abs(c.ret - 0.035) < 1e-12, '+3,5 % et non +7,5 %');
+    eq(c.index_value, 104000, 'indice à 0 % + même argent ajouté'); eq(c.gap_amount, 3500, 'écart');
+    const r = mergeFragment(files, { benchmark: b }, 'user', NOW);
+    assert(validate(schemas.config, r.files.config).length === 0, 'config valide avec mouvements');
   });
 
   await test('Éditeur : indice de référence collé, journalisé, config valide', () => {

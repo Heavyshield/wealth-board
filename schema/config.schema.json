@@ -549,6 +549,20 @@
         "envelope": { "type": "string" },
         "start": { "type": "string", "format": "date" },
         "start_price": { "type": "number", "exclusiveMinimum": 0, "description": "Close of the index fund on the start date (its currency = base currency)" },
+        "flows": {
+          "type": "array",
+          "description": "Money added (+) or taken out (-) since the start, entered by hand; not counted as performance",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["date", "amount"],
+            "properties": {
+              "date": { "type": "string", "format": "date" },
+              "amount": { "type": "number" },
+              "note": { "type": "string" }
+            }
+          }
+        },
         "invested": { "type": "number", "exclusiveMinimum": 0, "description": "Money paid into the envelope (base currency). Absent + no envelope: net worth of the history snapshot on (or before) the start date" }
       }
     },
