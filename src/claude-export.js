@@ -53,6 +53,7 @@ export function buildClaudeExport({ rows, files, constraints = [], review = [], 
   L();
   L('## Synthèse');
   L(`- Patrimoine : **${eur(t.value, base)}** · investi ${eur(t.cost, base)} · +/- latente ${eur(t.pnl, base)} (${pct1(t.cost ? t.pnl / t.cost : null)})`);
+  if (t.no_cost) L(`- +/- latente hors ${t.no_cost} ligne(s) sans prix d’achat (${eur(t.no_cost_value, base)}, comptées dans le patrimoine seulement)`);
   if (t.outside) L(`- Hors patrimoine (suivi seulement) : ${eur(t.outside, base)}`);
   if (t.to_fill) L(`- Lignes au montant inconnu (à compléter, non comptées) : ${t.to_fill}`);
   L(`- Variation de la semaine : ${t.week === null ? 'indisponible' : `${eur(t.week, base)} (sur ${pct1(t.week_coverage)} de la valeur)`}`);

@@ -82,7 +82,7 @@ export function renderKpis(el, rows, config, history) {
     <div class="tile">
       <span class="kpi-label">+/- value latente</span>
       <span class="tile-value ${sign(t.pnl)}">${fmt.signedMoney(t.pnl, base)} <span class="tile-pct">${fmt.pct(t.cost ? t.pnl / t.cost : null)}</span></span>
-      <span class="kpi-sub">sur ${fmt.money(t.cost, base, { digits: 0 })} investis</span>
+      <span class="kpi-sub">sur ${fmt.money(t.cost, base, { digits: 0 })} investis${t.no_cost ? ` · ${t.no_cost} ligne(s) sans prix d’achat non comptée(s) (${fmt.money(t.no_cost_value, base, { digits: 0 })})` : ''}</span>
     </div>
     <div class="tile">
       <span class="kpi-label">Variation de la semaine</span>

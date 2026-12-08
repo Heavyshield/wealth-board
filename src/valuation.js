@@ -149,14 +149,16 @@ export function valueHoldings({ portfolio, config, now = new Date(), quotes = {}
  * `outside` = known value of lines outside net worth, `to_fill` = lines with an unknown amount.
  */
 export function totals(rows) {
-  let value = 0, cost = 0, missingFx = 0, day = 0, dayCovered = 0, week = 0, weekCovered = 0, weekAny = false, outside = 0, toFill = 0;
+  let value = 0, cost = 0, costed = 0, noCost = 0, noCostValue = 0, missingFx = 0, day = 0, dayCovered = 0, week = 0, weekCovered = 0, weekAny = false, outside = 0, toFill = 0;
   const byStatus = {};
   for (const r of rows) {
     if (r.to_fill || r.no_price) { toFill++; continue; }
     if (r.in_total === false) { outside += r.value_base_cents ?? 0; continue; }
     if (r.value_base_cents === null) { missingFx++; continue; }
     value += r.value_base_cents;
-    cost += r.cost_base_cents ?? 0;
+    // Latent P&L only on lines with a known cost: a line without a purchase price would count as 100 % gain.
+    if (r.cost_base_cents === null) { noCost++; noCostValue += r.value_base_cents; }
+    else { cost += r.cost_base_cents; costed += r.value_base_cents; }
     byStatus[r.price.status] = (byStatus[r.price.status] ?? 0) + r.value_base_cents;
     if (r.day_base !== null) { day += toCents(r.day_base); dayCovered += r.value_base_cents; }
     // Week: market lines with a ~7-day-old close; balances count at 0 (they do not move).
@@ -165,7 +167,8 @@ export function totals(rows) {
   }
   const share = Object.fromEntries(Object.entries(byStatus).map(([k, c]) => [k, value ? c / value : 0]));
   return {
-    value: value / 100, cost: cost / 100, pnl: (value - cost) / 100, value_cents: value,
+    value: value / 100, cost: cost / 100, pnl: (costed - cost) / 100, value_cents: value,
+    no_cost: noCost, no_cost_value: noCostValue / 100, // lines without a purchase price: in the value, not in the P&L
     by_status_share: share, missing_fx: missingFx, outside: outside / 100, to_fill: toFill,
     day: dayCovered ? day / 100 : null, day_coverage: value ? dayCovered / value : 0,
     week: weekAny ? week / 100 : null, // null until a market line has a week-old close (balances alone say nothing)

@@ -87,6 +87,14 @@ export async function pricesTests({ test, assert, eq, files, schemas, validate, 
     eq(totals([row('balance', 40000, null)]).week, null, 'soldes seuls : indisponible');
   });
 
+  await test('+/- latente : une ligne sans prix d’achat n’est pas comptée comme 100 % de gain', () => {
+    const row = (value, cost) => ({ in_total: true, value_base_cents: value, cost_base_cents: cost, price: { status: 'live' }, day_base: null });
+    const t = totals([row(120000, 100000), row(1500000, null), row(50000, 60000)]);
+    eq(t.value, 16700, 'patrimoine : toutes les lignes'); eq(t.cost, 1600, 'investi : lignes avec prix d’achat');
+    eq(t.pnl, 100, '+/- latente = (1 200 − 1 000) + (500 − 600), sans les 15 000 € sans prix d’achat');
+    eq(t.no_cost, 1, 'ligne sans prix d’achat signalée'); eq(t.no_cost_value, 15000, 'sa valeur');
+  });
+
   await test('Plus gros mouvements : 3 plus grandes variations en euros, hausse ou baisse, hors patrimoine exclu', () => {
     const row = (id, week_base, in_total) => ({ id, week_base, ...(in_total === false ? { in_total } : {}) });
     const top = topMoves([row('a', 120), row('b', -900), row('c', null), row('d', 450), row('e', 50), row('f', -2000, false), row('g', 0)]);
