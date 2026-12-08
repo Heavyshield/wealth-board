@@ -1,6 +1,6 @@
 // Envelope vs index (src/benchmark.js): one start date, one amount. FAKE amounts, real CW8 close of 09/10/2026 (715.80).
 
-import { compareBenchmark, startAmount, flowsAfter } from '../src/benchmark.js';
+import { compareBenchmark, startAmount, flowsAfter, monthWindow } from '../src/benchmark.js';
 import { mergeFragment } from '../src/data.js';
 
 export async function benchmarkTests({ test, assert, eq, files, schemas, validate, NOW }) {
@@ -38,6 +38,17 @@ export async function benchmarkTests({ test, assert, eq, files, schemas, validat
     eq(c.index_value, 104000, 'indice à 0 % + même argent ajouté'); eq(c.gap_amount, 3500, 'écart');
     const r = mergeFragment(files, { benchmark: b }, 'user', NOW);
     assert(validate(schemas.config, r.files.config).length === 0, 'config valide avec mouvements');
+  });
+
+  await test('Indice : sur 1 mois, relevé d’il y a 30 jours, argent ajouté depuis retiré', () => {
+    const now = new Date('2027-01-10T12:00:00Z'); // cut-off 2026-12-11
+    const history = { snapshots: [{ date: '2026-11-25', total: 250000, by_envelope: { pea: 150000 } }, { date: '2026-12-08', total: 270000, by_envelope: { pea: 155000 } }, { date: '2026-12-20', total: 275000 }] };
+    const whole = { symbol: 'CW8.PA', start: '2026-11-27', start_price: 691.24, flows: [{ date: '2026-12-05', amount: 9999 }, { date: '2026-12-15', amount: 2000 }] };
+    eq(JSON.stringify(monthWindow(whole, history, now)), '{"from":"2026-12-08","amount":270000,"added":2000}', 'relevé du 08/12, versement du 15/12 seulement');
+    eq(monthWindow({ ...whole, envelope: 'pea' }, history, now).amount, 155000, 'enveloppe : montant du relevé par enveloppe');
+    eq(monthWindow(whole, history, new Date('2026-12-08T12:00:00Z')).ready, '2026-12-25', 'pas encore 30 jours de relevés');
+    const m = compareBenchmark({ start: '2026-12-08', start_price: 700, invested: 270000 }, 280000, 707, now, 2000);
+    assert(Math.abs(m.ret - 8000 / 270000) < 1e-12 && Math.abs(m.index_ret - 0.01) < 1e-12, 'mois : +2,96 % contre +1 %');
   });
 
   await test('Éditeur : indice de référence collé, journalisé, config valide', () => {

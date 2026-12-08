@@ -225,6 +225,7 @@ table.mini { width: 100%; border-collapse: collapse; font-size: .88rem; font-var
 .dividends .muted { color: var(--muted); font-size: .82rem; }
 .dividends td { vertical-align: top; }
 .per-rank-card table.mini.benchmark td:first-child { width: auto; color: inherit; }
+.benchmark td .sub { display: inline; }
 .bench-flows { margin-top: 6px; font-size: .88rem; }
 .flow-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .flow-form input[name=amount] { width: 9em; }

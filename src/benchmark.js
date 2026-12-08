@@ -49,6 +49,22 @@ export function flowsAfter(bm, fromDate) {
   return (bm.flows ?? []).filter((f) => f.date > fromDate).reduce((s, f) => s + f.amount, 0);
 }
 
+/**
+ * Pure (tested). Last month: the snapshot on or before (now − 30 days) is the starting point, money noted since is
+ * taken out; the index side uses the fund's close ~30 days ago (Price.close_1m from the proxy, same cut-off).
+ * Returns { from, amount, added } or null when no snapshot is that old yet (then `ready` = first date it will be).
+ */
+export function monthWindow(bm, history, now = new Date()) {
+  const cutoff = new Date(now.getTime() - 30 * DAY).toISOString().slice(0, 10);
+  const snaps = (history?.snapshots ?? []).filter((x) => typeof (bm.envelope ? x.by_envelope?.[bm.envelope] : x.total) === 'number');
+  const snap = snaps.filter((x) => x.date <= cutoff).at(-1);
+  if (!snap) {
+    const first = snaps[0]?.date;
+    return { ready: first ? new Date(new Date(`${first}T00:00:00Z`).getTime() + 30 * DAY).toISOString().slice(0, 10) : null };
+  }
+  return { from: snap.date, amount: bm.envelope ? snap.by_envelope[bm.envelope] : snap.total, added: flowsAfter(bm, snap.date) };
+}
+
 export function loadCache(storage = globalThis.localStorage) {
   try { return JSON.parse(storage.getItem(CACHE_KEY)) ?? null; } catch { return null; }
 }
@@ -79,6 +95,10 @@ export function renderBenchmark(el, rows, config, { cache, history, total, onAdd
   }
   const c = compareBenchmark({ ...bm, invested: start.amount }, value, price, new Date(), flowsAfter(bm, start.date));
   const flows = (bm.flows ?? []).filter((f) => f.date > start.date);
+  const mw = monthWindow(bm, history);
+  const p1m = cache?.symbol === bm.symbol && cache.price?.currency === base && typeof cache.price.close_1m === 'number' ? cache.price.close_1m : null;
+  const m = mw.from ? compareBenchmark({ start: mw.from, start_price: p1m ?? 1, invested: mw.amount }, value, p1m === null ? null : price, new Date(), mw.added) : null;
+  const mcell = (v) => (m ? pct(v) : '<span class="sub">n/d</span>');
   const money = (v) => fmt.money(v, base, { digits: 0 });
   const signed = (v) => `<span class="${v >= 0 ? 'pos' : 'neg'}">${(v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v))}</span>`;
   const pct = (v) => (v === null ? 'n/d' : `<span class="${v >= 0 ? 'pos' : 'neg'}">${fmt.pct(v)}</span>`);
@@ -86,13 +106,13 @@ export function renderBenchmark(el, rows, config, { cache, history, total, onAdd
   el.innerHTML = `
     <header class="card-head"><div><h2>${bm.envelope ? esc(env) : 'Patrimoine'} face à l’indice</h2>
       <p class="sub-title">Depuis le ${fmt.date(bm.start)} (${c.days} jours) · ${money(start.amount)} ${bm.envelope ? 'versés' : `au relevé du ${fmt.date(start.date)}`}, comme si tout avait été placé en ${label} ce jour-là.</p></div></header>
-    <table class="mini benchmark"><thead><tr><th></th><th class="num">Valeur</th><th class="num">Depuis le début</th>${c.ret_ann !== null ? '<th class="num">Par an</th>' : ''}</tr></thead>
+    <table class="mini benchmark"><thead><tr><th></th><th class="num">Valeur</th><th class="num">Depuis le début</th><th class="num" title="${m ? `Depuis le relevé du ${fmt.date(mw.from)}` : mw.ready ? `Disponible à partir du ${fmt.date(mw.ready)} (30 jours de relevés)` : 'Aucun relevé'}">Sur 1 mois</th>${c.ret_ann !== null ? '<th class="num">Par an</th>' : ''}</tr></thead>
       <tbody>
-        <tr><td>Votre ${esc(env)}</td><td class="num">${money(c.value)}</td><td class="num">${pct(c.ret)}</td>${c.ret_ann !== null ? `<td class="num">${pct(c.ret_ann)}</td>` : ''}</tr>
-        <tr><td>${label}</td><td class="num">${c.index_value === null ? 'n/d' : money(c.index_value)}</td><td class="num">${pct(c.index_ret)}</td>${c.ret_ann !== null ? `<td class="num">${pct(c.index_ann)}</td>` : ''}</tr>
+        <tr><td>Votre ${esc(env)}</td><td class="num">${money(c.value)}</td><td class="num">${pct(c.ret)}</td><td class="num">${mcell(m?.ret)}</td>${c.ret_ann !== null ? `<td class="num">${pct(c.ret_ann)}</td>` : ''}</tr>
+        <tr><td>${label}</td><td class="num">${c.index_value === null ? 'n/d' : money(c.index_value)}</td><td class="num">${pct(c.index_ret)}</td><td class="num">${mcell(m?.index_ret ?? null)}</td>${c.ret_ann !== null ? `<td class="num">${pct(c.index_ann)}</td>` : ''}</tr>
       </tbody>
-      ${c.gap !== null ? `<tfoot><tr><td>Écart</td><td class="num">${signed(c.gap_amount)}</td><td class="num"><span class="${c.gap >= 0 ? 'pos' : 'neg'}">${fmt.signedNumber(c.gap * 100, 1)} pts</span></td>${c.ret_ann !== null ? '<td></td>' : ''}</tr></tfoot>` : ''}</table>
-    <p class="sub-title">${price === null ? `Cours de ${label} pas encore récupéré. ` : ''}${unvalued ? `${unvalued} ligne(s) sans valeur non comptée(s). ` : ''}${c.added ? `Argent ajouté depuis (${signed(c.added)}) retiré de votre performance. ` : ''}${c.days < 365 ? 'Moins d’un an : l’écart reflète surtout la répartition (Europe, métaux…) face à un indice à ~70 % américain, pas encore vos choix.' : ''}</p>
+      ${c.gap !== null ? `<tfoot><tr><td>Écart</td><td class="num">${signed(c.gap_amount)}</td><td class="num"><span class="${c.gap >= 0 ? 'pos' : 'neg'}">${fmt.signedNumber(c.gap * 100, 1)} pts</span></td><td class="num">${m?.gap != null ? `<span class="${m.gap >= 0 ? 'pos' : 'neg'}">${fmt.signedNumber(m.gap * 100, 1)} pts</span>` : '<span class="sub">n/d</span>'}</td>${c.ret_ann !== null ? '<td></td>' : ''}</tr></tfoot>` : ''}</table>
+    <p class="sub-title">${price === null ? `Cours de ${label} pas encore récupéré. ` : ''}${unvalued ? `${unvalued} ligne(s) sans valeur non comptée(s). ` : ''}${c.added ? `Argent ajouté depuis (${signed(c.added)}) retiré de votre performance. ` : ''}${!m && mw.ready ? `« Sur 1 mois » disponible à partir du ${fmt.date(mw.ready)}. ` : ''}${c.days < 365 ? 'Moins d’un an : l’écart reflète surtout la répartition (Europe, métaux…) face à un indice à ~70 % américain, pas encore vos choix.' : ''}</p>
     <details class="bench-flows"><summary>Argent ajouté ou retiré (${flows.length})</summary>
       <p class="sub">À noter quand vous ajoutez de l’argent neuf (épargne, versement) ou en retirez, ou quand vous corrigez un solde :
         sinon il compte comme de la performance. Montant négatif = retrait.</p>
