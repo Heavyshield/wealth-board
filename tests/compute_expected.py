@@ -37,7 +37,7 @@ def main():
     from datetime import datetime, timezone
     now = datetime(2026, 11, 24, 22, 0, tzinfo=timezone.utc)  # same fixed clock as tests.js
     stale_h = cfg.get("prices", {}).get("stale_after_hours", {})
-    fresh = lambda iso, kind: (now - datetime.fromisoformat(iso.replace("Z", "+00:00"))).total_seconds() / 3600 <= stale_h.get(kind, 72)
+    fresh = lambda iso, kind: (now - datetime.fromisoformat(iso.replace("Z", "+00:00"))).total_seconds() / 3600 <= stale_h.get(kind, 168)
     lines, total_v, total_c, total_day = {}, 0, 0, 0
     for h in pf["holdings"]:
         qty, cost = D(h["quantity"]), D(h["unit_cost"])

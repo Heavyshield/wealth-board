@@ -103,9 +103,9 @@
   },
   "prices": {
     "stale_after_hours": {
-      "quote": 72,
-      "spot": 72,
-      "fx": 96
+      "quote": 168,
+      "spot": 168,
+      "fx": 168
     }
   },
   "table": {

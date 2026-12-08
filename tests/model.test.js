@@ -92,6 +92,17 @@ export async function modelTests({ test, assert, eq, files, schemas, validate, N
     assert(validate(schemas.config, r.files.config).length === 0, 'config valide');
   });
 
+  await test('Éditeur : délai de fraîcheur des prix collé (une semaine), fusionné clé par clé', () => {
+    const cfg = structuredClone(files.config);
+    cfg.prices = { stale_after_hours: { quote: 72, spot: 72, fx: 96 } };
+    const r = mergeFragment({ ...files, config: cfg }, { stale_after_hours: { quote: 168, spot: 168 } }, 'user', NOW);
+    eq(JSON.stringify(r.files.config.prices.stale_after_hours), '{"quote":168,"spot":168,"fx":96}', 'clés collées remplacées, fx gardé');
+    eq(r.updated.join(), 'stale_after_hours', 'signalé');
+    assert(r.files.portfolio.changelog.at(-1).field === 'stale_after_hours', 'journalisé');
+    assert(validate(schemas.config, r.files.config).length === 0, 'config valide');
+    eq(mergeFragment(r.files, { stale_after_hours: { quote: 168 } }, 'user', NOW).updated.length, 0, 'même valeur = rien');
+  });
+
   await test('Éditeur : lignes collées ajoutées / mises à jour par id, journalisées', () => {
     const frag = {
       envelopes: [{ id: 'coffre', label: 'Coffre' }],

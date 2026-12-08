@@ -56,14 +56,14 @@ export function resolvePrice(h, pricing, market, config, now, quotes = {}) {
     const perOz = spot.value / TO_OZ[spot.per];
     const value = fineOz(h.metal) * perOz;
     const unit = (c) => (c ? fineOz(h.metal) * (c / TO_OZ[spot.per]) : undefined);
-    const status = ageHours(spot.as_of, now) > (stale.spot ?? 72) ? 'stale' : 'live';
+    const status = ageHours(spot.as_of, now) > (stale.spot ?? 168) ? 'stale' : 'live';
     return { value, prev_close: unit(spot.prev_close), close_1w: unit(spot.close_1w), close_1m: unit(spot.close_1m),
       currency: spot.currency, as_of: spot.as_of, source: spot.source ?? 'spot', status };
   }
   // quote
   const p = quotes[h.id] ?? h.last_price;
   if (!p) return missing(h);
-  const status = ageHours(p.as_of, now) > (stale.quote ?? 72) ? 'stale' : 'live';
+  const status = ageHours(p.as_of, now) > (stale.quote ?? 168) ? 'stale' : 'live';
   return { value: p.value, prev_close: p.prev_close, close_1w: p.close_1w, close_1m: p.close_1m, currency: p.currency ?? h.currency, as_of: p.as_of, source: p.source ?? 'cache', status };
 }
 

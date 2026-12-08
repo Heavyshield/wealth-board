@@ -211,7 +211,8 @@ export function removeSampleData(portfolio, sample, author = 'user', now = new D
 // ---------------------------------------------------------------- merge pasted lines (Éditeur Données)
 /**
  * Merge a pasted fragment into the files. Fragment = { holdings?: [...], envelopes?: [...], asset_classes?: [...],
- *   rules?: [config.rules.items], constraints?: [config.constraints] (replaced whole, by id), remove?: [holding ids] }
+ *   rules?: [config.rules.items], constraints?: [config.constraints] (replaced whole, by id), remove?: [holding ids],
+ *   stale_after_hours?: { quote?, spot?, fx? } (price freshness thresholds, merged key by key) }
  * (or a bare array of holdings). Items are matched by `id`: new ones are added, existing ones updated field by
  * field. Every change is logged (author). Returns { files: NEW {portfolio, config, history}, added, updated, unchanged, problems }.
  * Lines must carry `as_of` (date the amount is known); missing -> problem, line skipped.
@@ -237,6 +238,16 @@ export function mergeFragment(files, fragment, author = 'user', now = new Date()
       log('config', 'discipline', 'discipline', config.discipline ?? null, frag.discipline);
       config.discipline = frag.discipline;
       (config.discipline === undefined ? out.added : out.updated).push('discipline');
+      configChanged = true;
+    }
+  }
+  if (frag.stale_after_hours && typeof frag.stale_after_hours === 'object') {
+    const old = config.prices?.stale_after_hours ?? {};
+    const nw = { ...old, ...frag.stale_after_hours };
+    if (JSON.stringify(old) !== JSON.stringify(nw)) {
+      config.prices = { ...(config.prices ?? {}), stale_after_hours: nw };
+      log('config', 'prices', 'stale_after_hours', old, nw);
+      out.updated.push('stale_after_hours');
       configChanged = true;
     }
   }
