@@ -103,6 +103,14 @@ export async function modelTests({ test, assert, eq, files, schemas, validate, N
     eq(mergeFragment(r.files, { stale_after_hours: { quote: 168 } }, 'user', NOW).updated.length, 0, 'même valeur = rien');
   });
 
+  await test('Éditeur : allocation cible collée (par région), remplacée en entier, journalisée', () => {
+    const t = { group_by: 'region', tolerance: 0.05, weights: { Europe: 0.6, 'Métaux': 0.15, 'Liquidités': 0.25 } };
+    const r = mergeFragment(files, { allocation_targets: t }, 'user', NOW);
+    eq(JSON.stringify(r.files.config.allocation_targets), JSON.stringify(t), 'remplacée');
+    assert(r.files.portfolio.changelog.at(-1).field === 'allocation_targets', 'journalisé');
+    assert(validate(schemas.config, r.files.config).length === 0, 'config valide');
+  });
+
   await test('Éditeur : lignes collées ajoutées / mises à jour par id, journalisées', () => {
     const frag = {
       envelopes: [{ id: 'coffre', label: 'Coffre' }],
