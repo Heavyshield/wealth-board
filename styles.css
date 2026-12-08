@@ -198,6 +198,7 @@ tr.by-claude td { background: color-mix(in srgb, var(--manual) 10%, transparent)
 /* Chart cards */
 .viz { columns: 2 480px; column-gap: 12px; margin-top: 12px; }
 .viz > .card { break-inside: avoid; display: block; margin: 0 0 12px; }
+.viz > .card[hidden] { display: none; } /* display: block above would beat the hidden attribute */
 .viz > .card .card-head { cursor: grab; }
 .viz > .card .card-head :is(button, a, input, select, label, summary) { cursor: pointer; }
 .viz > .card.dragging { opacity: .45; outline: 2px dashed var(--accent); }
@@ -225,6 +226,10 @@ table.mini { width: 100%; border-collapse: collapse; font-size: .88rem; font-var
 .dividends .muted { color: var(--muted); font-size: .82rem; }
 .dividends td { vertical-align: top; }
 .per-rank-card table.mini.benchmark td:first-child { width: auto; color: inherit; }
+.bench-flows { margin-top: 6px; font-size: .88rem; }
+.flow-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.flow-form input[name=amount] { width: 9em; }
+.flow-form input[name=note] { flex: 1; min-width: 8em; }
 .exits td { vertical-align: top; }
 .per-rank-card table.mini.exits td:first-child { width: auto; color: inherit; }
 .exits td.num { white-space: nowrap; }
