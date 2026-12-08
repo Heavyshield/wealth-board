@@ -31,6 +31,8 @@ src/review.js       UI: "À revoir" list (click = jump to the line) + constraint
 src/trades.js       "Ordres par mois" card: orders derived from import journal entries (first import per envelope =
                     start; quantity change / new / removed line = 1 order; export price on the entry -> amount)
 src/ratio-guide.js  "Mes ratios" card: thresholds per ratio from config.rules + plain-language tooltip (RATIO_HELP)
+src/dividends.js    "Dividendes à venir" card: proxy /dividends (Yahoo chart events=div, 2 y) -> each ex-date of the last
+                    12 months repeated one year later x current quantity (3+/yr = latest amount); cache wb.cache.dividends 24 h
 src/per-rank.js     "Actions par PER" card: equity lines only, PER ascending, negative then n/d last (rankByPer pure)
 src/prices.js       orchestration: needs, localStorage cache + TTL, fallback chains, batching, mergeLive, persistPrices
 src/providers/*.js  one adapter per source (common.js = interface + helpers); pure parse() tested on real fixtures

@@ -11,6 +11,7 @@ import { renderPerRank } from './per-rank.js';
 import { renderTopMoves } from './top-moves.js';
 import { renderRatioGuide } from './ratio-guide.js';
 import { renderTrades } from './trades.js';
+import * as divs from './dividends.js';
 import * as prices from './prices.js';
 import { initImport } from './import-ui.js';
 import { createEditors } from './editors.js';
@@ -25,7 +26,7 @@ const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const app = { files: null, source: null, schemas: null, table: null, rows: null, grouping: localStorage.getItem('wb.ui.grouping') || 'envelope',
-  live: { fx: {}, spot: {}, quotes: {} }, report: null, refreshed_at: null, refreshing: false, merged: null };
+  live: { fx: {}, spot: {}, quotes: {} }, div: { cache: null, busy: false, error: null }, report: null, refreshed_at: null, refreshing: false, merged: null };
 
 function toast(message, kind = 'info') {
   const el = document.createElement('div');
@@ -98,6 +99,7 @@ function render() {
   renderTopMoves($('#top-moves'), rows, config, { onSelect: focusTarget });
   renderRatioGuide($('#ratio-guide'), config);
   renderTrades($('#trades'), portfolio, config, { onSelect: focusTarget });
+  renderDividendCard();
   $('#sample-banner').hidden = !portfolio.sample_data;
   $('#rev').textContent = `rév. ${portfolio.revision}`;
   app.dataUI?.updateBadge();
@@ -186,6 +188,33 @@ async function exportForClaude() {
     dlg.showModal();
     dlg.querySelector('textarea').select();
   }
+}
+
+// ---------------------------------------------------------------- dividends (proxy /dividends, cache 24 h)
+function renderDividendCard() {
+  if (!app.rows) return;
+  divs.renderDividends($('#dividends'), app.rows, app.files.config, { ...app.div, onRefresh: () => refreshDividends(true), onSelect: focusTarget });
+}
+
+async function refreshDividends(force) {
+  if (app.div.busy || !app.rows) return;
+  const settings = prices.loadSettings();
+  if (!settings.yahoo_proxy_url) { app.div.error = 'URL du proxy absente (Réglages)'; renderDividendCard(); return; }
+  const cache = app.div.cache ?? divs.loadCache();
+  const symbols = [...new Set(divs.dividendTargets(app.rows).map((r) => r.h.symbols?.yahoo_proxy ?? r.h.ticker))];
+  const missing = symbols.filter((s) => !cache?.results?.[s]);
+  if (!force && cache && !divs.isStale(cache) && !missing.length) { app.div.cache = cache; renderDividendCard(); return; }
+  if (!symbols.length) return;
+  app.div = { ...app.div, busy: true, error: null }; renderDividendCard();
+  try {
+    const r = await divs.fetchDividends(symbols, { settings });
+    const next = { fetched_at: new Date().toISOString(), results: r.results, errors: r.errors };
+    divs.saveCache(next);
+    app.div = { cache: next, busy: false, error: Object.keys(r.results).length ? null : Object.values(r.errors)[0] ?? 'aucune réponse' };
+  } catch (e) {
+    app.div = { cache, busy: false, error: e.message };
+  }
+  renderDividendCard();
 }
 
 // ---------------------------------------------------------------- ratios from Yahoo (proxy /metrics)
@@ -374,6 +403,8 @@ async function main() {
     $('#refresh').addEventListener('click', () => refreshPrices(true));
     render();
     if (app.files.config.providers?.auto_refresh) refreshPrices(false);
+    app.div.cache = divs.loadCache();
+    refreshDividends(false);
   } catch (e) {
     showErrors({ chargement: [{ path: 'data', message: e.message }] });
     console.error(e);

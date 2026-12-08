@@ -217,6 +217,8 @@ table.mini { width: 100%; border-collapse: collapse; font-size: .88rem; font-var
 .mini th, .mini td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: left; }
 .mini th { color: var(--muted); font-weight: 500; }
 .mini .num { text-align: right; white-space: nowrap; }
+.dividends .muted { color: var(--muted); font-size: .82rem; }
+.dividends td { vertical-align: top; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
 .flag { color: var(--stale); font-weight: 600; }
 .data-table, .alloc-table { overflow-x: auto; }

@@ -5,6 +5,8 @@
 //
 // GET /search?isins=FR0000121014,...  ->  { results: { ISIN: [{symbol, exchange, exchange_name, type, name}] }, errors }
 // GET /metrics?symbols=AI.PA,...       ->  { results: { SYM: { metrics: {per, pcf, net_debt_ebitda}, notes } }, errors, as_of }
+// GET /dividends?symbols=AI.PA,...     ->  { results: { SYM: { currency, dividends: [{date, amount}] } }, errors, as_of }
+//                                            (last 2 years, ex-dividend dates, amounts per share in major units)
 // GET /quotes?symbols=TTE.PA,VOLV-B.ST  ->  { quotes: { SYM: {value, currency, prev_close, close_1w, close_1m, as_of, source} },
 //                                            errors: { SYM: message }, fetched_at }
 // Self-contained on purpose (no imports) so it can be pasted as-is. Parsing mirrors
@@ -72,6 +74,39 @@ function parseChart(body) {
     as_of: new Date(m.regularMarketTime * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
     source: 'Yahoo (proxy)',
   };
+}
+
+/** Yahoo chart events=div -> per-share dividends (ex-dates, UTC day), oldest first, minor units converted. */
+function parseDividends(body) {
+  const r = body?.chart?.result?.[0];
+  if (!r) throw new Error(body?.chart?.error?.description ?? 'symbole inconnu');
+  const [currency, factor] = MINOR[r.meta?.currency] ?? [r.meta?.currency ?? null, 1];
+  const dividends = Object.values(r.events?.dividends ?? {})
+    .filter((d) => typeof d?.amount === 'number' && typeof d?.date === 'number')
+    .sort((a, b) => a.date - b.date)
+    .map((d) => ({ date: new Date(d.date * 1000).toISOString().slice(0, 10), amount: Math.round(d.amount / factor * 1e6) / 1e6 }));
+  return { currency, dividends };
+}
+
+async function dividends(url, origin, upstream) {
+  const symbols = [...new Set((url.searchParams.get('symbols') || '').split(',').map((s) => s.trim()).filter(Boolean))];
+  if (!symbols.length) return json({ error: 'paramètre symbols vide' }, 400, origin);
+  if (symbols.length > MAX_SYMBOLS) return json({ error: `maximum ${MAX_SYMBOLS} symboles` }, 400, origin);
+  const bad = symbols.filter((s) => !SYMBOL_RE.test(s));
+  if (bad.length) return json({ error: `symbole invalide : ${bad.join(', ')}` }, 400, origin);
+  const results = {}, errors = {};
+  await Promise.all(symbols.map(async (s) => {
+    try {
+      const res = await upstream(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=2y&interval=1mo&events=div`, {
+        headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+        cf: { cacheTtl: 21600, cacheEverything: true },
+      });
+      results[s] = parseDividends(await res.json());
+    } catch (e) {
+      errors[s] = String(e.message || e).slice(0, 160);
+    }
+  }));
+  return json({ results, errors, as_of: new Date().toISOString().slice(0, 10) }, 200, origin);
 }
 
 /**
@@ -178,7 +213,8 @@ async function handle(request, env = {}, upstream = fetch) {
   const url = new URL(request.url);
   if (url.pathname === '/search') return search(url, origin, upstream);
   if (url.pathname === '/metrics') return metrics(url, origin, upstream);
-  if (url.pathname !== '/quotes') return json({ error: 'route inconnue (/quotes, /search, /metrics)' }, 404, origin);
+  if (url.pathname === '/dividends') return dividends(url, origin, upstream);
+  if (url.pathname !== '/quotes') return json({ error: 'route inconnue (/quotes, /search, /metrics, /dividends)' }, 404, origin);
   const symbols = [...new Set((url.searchParams.get('symbols') || '').split(',').map((s) => s.trim()).filter(Boolean))];
   if (!symbols.length) return json({ error: 'paramètre symbols vide' }, 400, origin);
   if (symbols.length > MAX_SYMBOLS) return json({ error: `maximum ${MAX_SYMBOLS} symboles` }, 400, origin);
@@ -201,4 +237,4 @@ async function handle(request, env = {}, upstream = fetch) {
 }
 
 // Single default export (what Cloudflare expects). handle/parseChart are attached for tests only.
-export default { fetch: (request, env) => handle(request, env), handle, parseChart, parseSearch, parseSummary, _resetSession: () => { yahooSession = null; } };
+export default { fetch: (request, env) => handle(request, env), handle, parseChart, parseSearch, parseSummary, parseDividends, _resetSession: () => { yahooSession = null; } };
