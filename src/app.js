@@ -12,6 +12,7 @@ import { renderTopMoves } from './top-moves.js';
 import { renderRatioGuide } from './ratio-guide.js';
 import { renderTrades } from './trades.js';
 import * as divs from './dividends.js';
+import * as exits from './exits.js';
 import { initLayout } from './layout.js';
 import * as prices from './prices.js';
 import { initImport } from './import-ui.js';
@@ -27,7 +28,7 @@ const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const app = { files: null, source: null, schemas: null, table: null, rows: null, grouping: localStorage.getItem('wb.ui.grouping') || 'envelope',
-  live: { fx: {}, spot: {}, quotes: {} }, div: { cache: null, busy: false, error: null }, report: null, refreshed_at: null, refreshing: false, merged: null };
+  live: { fx: {}, spot: {}, quotes: {} }, div: { cache: null, busy: false, error: null }, exits: null, report: null, refreshed_at: null, refreshing: false, merged: null };
 
 function toast(message, kind = 'info') {
   const el = document.createElement('div');
@@ -101,6 +102,7 @@ function render() {
   renderRatioGuide($('#ratio-guide'), config);
   renderTrades($('#trades'), portfolio, config, { onSelect: focusTarget });
   renderDividendCard();
+  renderExitCard();
   $('#sample-banner').hidden = !portfolio.sample_data;
   $('#rev').textContent = `rév. ${portfolio.revision}`;
   app.dataUI?.updateBadge();
@@ -216,6 +218,27 @@ async function refreshDividends(force) {
     app.div = { cache, busy: false, error: e.message };
   }
   renderDividendCard();
+}
+
+// ---------------------------------------------------------------- sales journal (closed lines: proxy /quotes, cache 6 h)
+function renderExitCard() {
+  if (!app.rows) return;
+  exits.renderExits($('#exits'), app.files.portfolio, app.rows, app.files.config, { cache: app.exits, onSelect: focusTarget });
+}
+
+async function refreshExitQuotes() {
+  const settings = prices.loadSettings();
+  app.exits = exits.loadCache();
+  const env = app.files.config.discipline?.envelope ?? 'pea';
+  const symbols = [...new Set(exits.deriveExits(app.files.portfolio, { envelope: env }).filter((e) => e.closed && e.symbol).map((e) => e.symbol))];
+  const missing = symbols.filter((s) => !app.exits?.quotes?.[s]);
+  if (!settings.yahoo_proxy_url || !symbols.length || (!exits.isStale(app.exits) && !missing.length)) { renderExitCard(); return; }
+  try {
+    const r = await exits.fetchExitQuotes(symbols, { settings });
+    app.exits = { fetched_at: new Date().toISOString(), quotes: r.quotes };
+    exits.saveCache(app.exits);
+  } catch (e) { console.warn('Ventes : cours actuels indisponibles', e); }
+  renderExitCard();
 }
 
 // ---------------------------------------------------------------- ratios from Yahoo (proxy /metrics)
@@ -407,6 +430,7 @@ async function main() {
     if (app.files.config.providers?.auto_refresh) refreshPrices(false);
     app.div.cache = divs.loadCache();
     refreshDividends(false);
+    refreshExitQuotes();
   } catch (e) {
     showErrors({ chargement: [{ path: 'data', message: e.message }] });
     console.error(e);

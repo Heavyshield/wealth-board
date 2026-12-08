@@ -30,6 +30,9 @@ src/rules.js        pure: rule status per line, constraint evaluation, ranked re
 src/review.js       UI: "À revoir" list (click = jump to the line) + constraint meters
 src/trades.js       "Ordres par mois" card: orders derived from import journal entries (first import per envelope =
                     start; quantity change / new / removed line = 1 order; export price on the entry -> amount)
+src/exits.js        "Ventes" card: every sale (partial or full exit) from the import journal (deriveTrades sells; a removed line
+                    stays whole in the changelog) -> realized P&L (exit price vs cost price at that date) + move since the
+                    sale ("en gardant"); closed lines' current price via proxy /quotes, cache wb.cache.exits 6 h
 src/ratio-guide.js  "Mes ratios" card: thresholds per ratio from config.rules + plain-language tooltip (RATIO_HELP)
 src/dividends.js    "Dividendes à venir" card: proxy /dividends (Yahoo chart events=div, 2 y) -> each ex-date of the last
                     12 months repeated one year later x current quantity (3+/yr = latest amount); cache wb.cache.dividends 24 h

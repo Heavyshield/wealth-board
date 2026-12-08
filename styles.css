@@ -224,6 +224,11 @@ table.mini { width: 100%; border-collapse: collapse; font-size: .88rem; font-var
 .mini .num { text-align: right; white-space: nowrap; }
 .dividends .muted { color: var(--muted); font-size: .82rem; }
 .dividends td { vertical-align: top; }
+.exits td { vertical-align: top; }
+.per-rank-card table.mini.exits td:first-child { width: auto; color: inherit; }
+.exits td.num { white-space: nowrap; }
+.exits td .sub { display: block; font-size: .8rem; }
+.exits td.num .sub { display: inline; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
 .flag { color: var(--stale); font-weight: 600; }
 .data-table, .alloc-table { overflow-x: auto; }
